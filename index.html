@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#F6F5F1" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="肌力看板" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
+  <title>肌力与塑形看板 · Stacy Sims 40+</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-wrap">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 7v10M18 7v10M3 9v6M21 9v6M6 12h12"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">肌力与塑形</div>
+          <div class="brand-meta">
+            <span id="top-season-label" class="tabular">第 1 季 · 第 1 周</span>
+            <span class="sync-dot" id="sync-dot" title="同步状态"></span>
+            <span id="sync-text">连接中</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="主导航">
+        <button class="nav-tab active" data-tab="train">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7v10M18 7v10M3 9v6M21 9v6M6 12h12"/></svg>
+          训练
+        </button>
+        <button class="nav-tab" data-tab="calendar">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          身体日历
+        </button>
+        <button class="nav-tab" data-tab="longterm">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
+          长期进阶
+        </button>
+      </nav>
+
+      <div class="topbar-right">
+        <button class="btn-pill" id="btn-vacation-open">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <span id="vacation-btn-label">休假</span>
+        </button>
+        <button class="btn-icon" id="btn-tools-open" title="数据备份与设置" aria-label="数据备份与设置">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- 手机浏览器首次打开时的轻量桌面安装提示（从主屏幕打开时自动隐藏） -->
+    <div class="pwa-banner" id="pwa-install-banner" style="display:none;">
+      <div class="pwa-banner-text">
+        <strong>健身房断网也能秒开</strong>：点底部「分享」→「添加到主屏幕」，之后点桌面图标直接进
+      </div>
+      <button class="pwa-banner-close" id="btn-dismiss-pwa" aria-label="关闭提示">知道了</button>
+    </div>
+
+    <!-- ===== TAB 1: 训练（最上排班 + 单一主焦点卡） ===== -->
+    <section class="view-panel active" id="view-train">
+      <div class="card week-strip-card">
+        <div class="week-strip-head">
+          <div class="week-nav-group">
+            <button class="btn-icon" id="week-prev" aria-label="上一周">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <div>
+              <div class="week-title tabular" id="week-range-title">本周排班</div>
+              <div class="week-sub" id="week-range-sub">点日期看当天计划 · 临时连练会自动拆分上下肢</div>
+            </div>
+            <button class="btn-icon" id="week-next" aria-label="下一周">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
+          </div>
+
+          <div class="week-actions">
+            <button class="btn-mini" id="btn-jump-this-week">本周</button>
+            <button class="btn-mini" id="btn-jump-next-week">排下周</button>
+            <button class="btn-mini" id="btn-toggle-edit-schedule">调整排班</button>
+          </div>
+        </div>
+
+        <div class="edit-banner" id="schedule-edit-banner" style="display:none;">
+          <span>排班编辑中：点选任意日期设为训练日或休息日，后续计划会按间隔自动重算。</span>
+          <button class="btn-mini editing" id="btn-done-edit-schedule">完成</button>
+        </div>
+
+        <div class="week-grid" id="week-grid"></div>
+      </div>
+
+      <!-- Focus Day Hero Card -->
+      <div class="card focus-card" id="focus-day-card"></div>
+
+      <!-- Collapsible Compact Nutrition Bar -->
+      <div class="card nutrition-strip">
+        <div class="nutrition-head" id="nutrition-toggle">
+          <div class="nutrition-summary">
+            <span class="nutrition-title">今日营养与肌酸</span>
+            <span class="nutrition-kpi tabular" id="nutrition-summary-kpi">蛋白 0 / 110g · 补剂 0 / 4</span>
+          </div>
+          <span class="btn-mini" id="nutrition-toggle-label">展开</span>
+        </div>
+        <div class="nutrition-body" id="nutrition-body">
+          <div class="protein-controls">
+            <div>
+              <div style="font-size:13px;font-weight:600;">蛋白质目标 <span class="tabular" id="protein-text">0 / 110g</span></div>
+              <div style="font-size:12px;color:var(--ink-tertiary);">围绝经期每公斤体重 2g，练后 45 分钟窗口很关键</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn-mini" data-add-protein="15">+15g</button>
+              <button class="btn-mini" data-add-protein="30">+30g</button>
+              <button class="btn-mini" data-add-protein="-15">-15g</button>
+              <button class="btn-mini" id="btn-reset-protein">清零</button>
+            </div>
+          </div>
+          <div class="protein-bar-track">
+            <div class="protein-bar-fill" id="protein-bar-fill" style="width:0%"></div>
+          </div>
+          <div class="protocol-grid" id="protocol-grid" style="margin-top:14px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== TAB 2: 身体信号日历 ===== -->
+    <section class="view-panel" id="view-calendar">
+      <div class="cal-layout">
+        <div class="card cal-card">
+          <div class="cal-head">
+            <button class="btn-icon" id="cal-prev" aria-label="上个月">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <div class="cal-month-title tabular" id="cal-month-title">2026年12月</div>
+            <div style="display:flex;gap:6px;">
+              <button class="btn-mini" id="cal-today">今天</button>
+              <button class="btn-icon" id="cal-next" aria-label="下个月">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="cal-weekdays">
+            <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+          </div>
+          <div class="cal-days" id="cal-days"></div>
+          <div class="cal-legend">
+            <span class="legend-item"><span class="cal-dot done"></span>已练完</span>
+            <span class="legend-item"><span class="cal-dot plan"></span>计划训练</span>
+            <span class="legend-item"><span style="width:12px;height:8px;border-radius:3px;background:var(--rose-soft);border:1px solid rgba(214,69,100,0.35);display:inline-block;"></span>经期自动续标</span>
+            <span class="legend-item"><span class="cal-dot tired"></span>偏累</span>
+            <span class="legend-item"><span style="width:12px;height:8px;border-radius:3px;background:var(--sage-soft);border:1px solid rgba(47,111,78,0.3);display:inline-block;"></span>休假</span>
+          </div>
+        </div>
+
+        <div class="card cal-detail-card" id="cal-detail-card"></div>
+      </div>
+    </section>
+
+    <!-- ===== TAB 3: 长期进阶与规则 ===== -->
+    <section class="view-panel" id="view-longterm">
+      <div class="longterm-grid" id="longterm-kpis"></div>
+
+      <div class="card section-card">
+        <h2 class="section-heading">长期持续周期（12 周一季，无限衔接）</h2>
+        <p class="section-sub" id="season-note-text">每 3 周渐进递增 + 第 4 周自动减载，满 12 周自动开启下一季进阶刺激。</p>
+        <div class="season-wave" id="season-wave"></div>
+      </div>
+
+      <div class="card section-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+          <h2 class="section-heading" style="margin:0;">休假替代计划</h2>
+          <button class="btn-mini" id="btn-vacation-open-2">+ 新增休假时段</button>
+        </div>
+        <p class="section-sub">设定起止日、当地条件与强度，系统自动把休假那几天换成无痛可执行的替代版，回来平滑衔接。</p>
+        <div class="vac-list" id="vacation-list"></div>
+      </div>
+
+      <div class="card section-card">
+        <h2 class="section-heading">Stacy Sims 组间休息原则（为什么要歇足？）</h2>
+        <p class="section-sub">围绝经期女性最忌把重力量练成喘气有氧——歇太短会掉重量、拉高皮质醇，达不到刺激瘦体重与骨密度的阈值。</p>
+        <div class="gap-rules-grid">
+          <div class="gap-rule-card">
+            <div class="gap-rule-title">重负荷主力量 · 组间休 2–3 分钟</div>
+            <div class="gap-rule-desc">Phase 1 休 2 分钟、Phase 2 休 2.5–3 分钟、Phase 3（4–6 次峰值）严格休满 3 分钟，让 ATP 与中枢神经彻底回血。</div>
+          </div>
+          <div class="gap-rule-card">
+            <div class="gap-rule-title">快肌爆发力（Plyo）· 组间休 60–90 秒</div>
+            <div class="gap-rule-desc">跳跃与爆发重在最高质量而非喘气，每组必须充分回气，保证落地轻声缓冲。</div>
+          </div>
+          <div class="gap-rule-card">
+            <div class="gap-rule-title">冲刺间歇（SIT）· 轮间慢回 2–3 分钟</div>
+            <div class="gap-rule-desc">20–30 秒 9 成以上全力冲，之后彻底放慢恢复 2–3 分钟，绝不滑进“累却不够快”的灰色中强度。</div>
+          </div>
+          <div class="gap-rule-card">
+            <div class="gap-rule-title">热身 / 拉伸 / 超级组</div>
+            <div class="gap-rule-desc">热身组间休 20–30 秒；拉伸左右交替衔接；拮抗/辅助超级组两动作间休 45–60 秒、一整轮完休 2 分钟。点击动作旁的休息胶囊可直接倒计时。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card section-card">
+        <h2 class="section-heading">停训间隔多长需要调整？（自动判定规则）</h2>
+        <p class="section-sub" id="gap-status-line">系统会根据你最近一次完成打卡的日期自动计算间隔天数并给出回归过渡。</p>
+        <div class="gap-rules-grid" id="gap-rules-grid"></div>
+      </div>
+
+      <div class="card section-card">
+        <h2 class="section-heading">体征与围度趋势</h2>
+        <p class="section-sub">不唯体重论：重点看腰围收紧、力量增长和精力变化（前两周吃肌酸体重微涨属正常储水）。</p>
+        <form class="metrics-form" id="metrics-form">
+          <input class="field-input tabular" type="number" step="0.1" id="m-weight" placeholder="体重 (kg)" required />
+          <input class="field-input tabular" type="number" step="0.1" id="m-waist" placeholder="腰围 (cm)" required />
+          <input class="field-input tabular" type="number" min="1" max="10" id="m-energy" placeholder="精力 (1-10)" required />
+          <button class="btn-primary" type="submit">记录</button>
+        </form>
+        <div class="chart-wrap" id="metrics-chart"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Tab Bar -->
+  <nav class="mobile-tabbar" aria-label="底部导航">
+    <button class="mobile-tab active" data-tab="train">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7v10M18 7v10M3 9v6M21 9v6M6 12h12"/></svg>
+      <span>训练</span>
+    </button>
+    <button class="mobile-tab" data-tab="calendar">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      <span>身体日历</span>
+    </button>
+    <button class="mobile-tab" data-tab="longterm">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
+      <span>长期进阶</span>
+    </button>
+  </nav>
+
+  <!-- ===== Modal 1: 动作动态示范 ===== -->
+  <div class="modal-backdrop" id="modal-demo" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div>
+          <h3 class="modal-title" id="demo-title">动作示范</h3>
+          <div style="font-size:12.5px;color:var(--ink-tertiary);margin-top:2px;" id="demo-muscles"></div>
+        </div>
+        <button class="btn-icon" data-close-modal="modal-demo" aria-label="关闭">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="demo-stage" id="demo-stage">
+        <div id="demo-svg-slot"></div>
+        <div class="demo-controls">
+          <span class="demo-breath-pill" id="demo-breath">呼气发力</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-mini" id="btn-demo-slow">慢放 0.5x</button>
+            <button class="btn-mini" id="btn-demo-pause">暂停</button>
+          </div>
+        </div>
+      </div>
+      <div class="demo-meta-box">
+        <div><strong style="color:var(--ink);">动作要领：</strong><span id="demo-cue"></span></div>
+        <div><strong style="color:var(--ink);">为什么练：</strong><span id="demo-why"></span></div>
+        <div><strong style="color:var(--ink);">节奏提示：</strong><span id="demo-tempo"></span></div>
+      </div>
+      <div class="demo-video-links">
+        <a class="video-link-btn" id="demo-link-xhs" target="_blank" rel="noopener noreferrer">去小红书看真人视频 ↗</a>
+        <a class="video-link-btn" id="demo-link-bili" target="_blank" rel="noopener noreferrer">去 B 站看真人教学 ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Modal 2: 替换动作 ===== -->
+  <div class="modal-backdrop" id="modal-swap" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div>
+          <h3 class="modal-title" id="swap-title">更换动作</h3>
+          <div style="font-size:12.5px;color:var(--ink-tertiary);margin-top:2px;">器械被占或想换口味时一键替换</div>
+        </div>
+        <button class="btn-icon" data-close-modal="modal-swap" aria-label="关闭">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="option-grid" id="swap-options"></div>
+    </div>
+  </div>
+
+  <!-- ===== Modal 3: 休假模式 ===== -->
+  <div class="modal-backdrop" id="modal-vacation" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div>
+          <h3 class="modal-title">设置休假替代计划</h3>
+          <div style="font-size:12.5px;color:var(--ink-tertiary);margin-top:2px;">期间自动切换替代课表，回来平滑无缝衔接</div>
+        </div>
+        <button class="btn-icon" data-close-modal="modal-vacation" aria-label="关闭">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">休假起止日期</label>
+        <div class="date-pair">
+          <input class="field-input tabular" type="date" id="vac-start" />
+          <input class="field-input tabular" type="date" id="vac-end" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">休假期间健身条件</label>
+        <div class="option-grid" id="vac-env-options"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">想保持的强度</label>
+        <div class="option-grid" id="vac-int-options"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">备注（可选，比如三亚度假 / 出差）</label>
+        <input class="field-input" type="text" id="vac-note" placeholder="选填" />
+      </div>
+
+      <button class="btn-primary" id="btn-save-vacation" style="width:100%;">保存休假计划</button>
+    </div>
+  </div>
+
+  <!-- ===== Modal 4: 备份与设置 ===== -->
+  <div class="modal-backdrop" id="modal-tools" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div>
+          <h3 class="modal-title">数据与周期设置</h3>
+          <div style="font-size:12.5px;color:var(--ink-tertiary);margin-top:2px;">数据自动保存在本机并跨端同步</div>
+        </div>
+        <button class="btn-icon" data-close-modal="modal-tools" aria-label="关闭">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="pwa-status-box" id="pwa-status-box">
+        <div class="pwa-status-title">手机离线可用状态</div>
+        <div class="pwa-status-desc" id="pwa-status-text">正在检测离线缓存…</div>
+        <button class="btn-mini" id="btn-sync-now" style="margin-top:8px;">立即同步一次</button>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">长期周期起始日（用来推算第几季第几周）</label>
+        <div style="display:flex;gap:8px;">
+          <input class="field-input tabular" type="date" id="setting-start-date" />
+          <button class="btn-mini" id="btn-save-start-date">保存</button>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px;">
+        <button class="btn-pill" id="btn-export-json" style="justify-content:center;">导出备份 JSON</button>
+        <label class="btn-pill" style="justify-content:center;cursor:pointer;">
+          导入备份 JSON
+          <input type="file" id="input-import-json" accept="application/json" style="display:none;" />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Rest Timer Pill -->
+  <div class="rest-timer-bar" id="rest-timer-bar" aria-live="polite">
+    <div class="rest-timer-left">
+      <span class="rest-timer-dot"></span>
+      <div>
+        <div class="rest-timer-time tabular" id="rest-timer-display">02:00</div>
+        <div class="rest-timer-name" id="rest-timer-label">组间休息倒计时</div>
+      </div>
+    </div>
+    <div class="rest-timer-actions">
+      <button class="timer-btn" id="btn-timer-plus">+30s</button>
+      <button class="timer-btn primary" id="btn-timer-stop">跳过</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="data.js"></script>
+  <script src="animations.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
