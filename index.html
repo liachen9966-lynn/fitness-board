@@ -339,11 +339,24 @@
       <div class="modal-head">
         <div>
           <h3 class="modal-title">数据与周期设置</h3>
-          <div style="font-size:12.5px;color:var(--ink-tertiary);margin-top:2px;">数据自动保存在本机并跨端同步</div>
+          <div style="font-size:12.5px;color:var(--ink-tertiary);margin-top:2px;">数据存在本机，接上私有仓库后跨设备自动合并</div>
         </div>
         <button class="btn-icon" data-close-modal="modal-tools" aria-label="关闭">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
         </button>
+      </div>
+
+      <div class="pwa-status-box" id="github-sync-box">
+        <div class="gh-sync-head">
+          <div class="pwa-status-title">跨设备同步</div>
+          <span class="sync-pill" id="gh-sync-pill">未连接</span>
+        </div>
+        <div class="pwa-status-desc" id="gh-sync-desc">现在手机和电脑各存各的。连上同一个私有仓库后，两边自动合并，不会互相覆盖。</div>
+        <div id="gh-sync-form" style="display:flex;gap:8px;margin-top:10px;">
+          <input class="field-input" type="password" id="gh-sync-token" placeholder="粘贴 github_pat_… 令牌" autocomplete="off" spellcheck="false" />
+          <button class="btn-mini" id="btn-gh-sync-save">连接</button>
+        </div>
+        <button class="btn-mini" id="btn-gh-sync-disconnect" style="margin-top:8px;display:none;">断开同步</button>
       </div>
 
       <div class="pwa-status-box" id="pwa-status-box">
