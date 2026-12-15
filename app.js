@@ -22,6 +22,7 @@
     dismissedGapBefore: null,
     nutritionByDate: {},       // { 'YYYY-MM-DD': { protein: 0, checks: {} } }
     metrics: [],
+    syncStamps: {},            // { 'collection/key[/subkey]': 时间戳 } 供跨设备按条目合并
     updatedAt: 0
   };
 
@@ -54,7 +55,8 @@
       cycleRanges: Array.isArray(raw.cycleRanges) ? raw.cycleRanges : [],
       vacations: Array.isArray(raw.vacations) ? raw.vacations : [],
       nutritionByDate: raw.nutritionByDate || {},
-      metrics: Array.isArray(raw.metrics) && raw.metrics.length ? raw.metrics : base.metrics
+      metrics: Array.isArray(raw.metrics) && raw.metrics.length ? raw.metrics : base.metrics,
+      syncStamps: raw.syncStamps && typeof raw.syncStamps === "object" ? raw.syncStamps : {}
     };
   }
 
@@ -69,6 +71,7 @@
   }
 
   let state = loadLocalState();
+  let lastLeaves = flattenLeaves(state);
 
   // UI 临时状态
   let todayStr = E.getTodayStr();
@@ -127,20 +130,311 @@
     );
   }
 
+  function timeLabel(ms) {
+    return new Date(ms).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+  }
+
   function saveState() {
-    state.updatedAt = Date.now();
+    const now = Date.now();
+    state.updatedAt = now;
+    refreshSyncStamps(now);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       if (!isStaticHost()) {
         localStorage.setItem(PENDING_SYNC_KEY, "1");
       }
     } catch {}
+    if (hasGithubSync()) {
+      scheduleGithubSync();
+      return;
+    }
     if (isStaticHost()) {
-      const hm = new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
-      setSyncUI("ok", `已存本机 ${hm}`);
+      setSyncUI("ok", `已存本机 ${timeLabel(now)}`);
       return;
     }
     scheduleCloudSave();
+  }
+
+  // ================= 跨设备同步：GitHub 私有仓库 =================
+  const GH_CFG_KEY = "stacy_sims_github_sync_cfg";
+  const GH_LAST_KEY = "stacy_sims_github_sync_last";
+  const GH_DEFAULTS = { owner: "liachen9966-lynn", repo: "fitness-board-data", path: "sync.json", branch: "main" };
+  let ghTimer = null;
+  let ghSyncing = false;
+
+  function ghCfg() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(GH_CFG_KEY) || "null");
+      if (raw && raw.token) return { ...GH_DEFAULTS, ...raw };
+    } catch {}
+    return null;
+  }
+
+  function hasGithubSync() {
+    return !!ghCfg();
+  }
+
+  // 把一份数据摊平成「条目 → 值」，条目是合并的最小单位
+  function flattenLeaves(st) {
+    const leaves = {};
+    const put = (k, v) => {
+      if (v !== undefined) leaves[k] = v;
+    };
+    put("startDate", st.startDate);
+    put("dismissedGapBefore", st.dismissedGapBefore);
+    Object.entries(st.scheduleByWeek || {}).forEach(([k, v]) => put("scheduleByWeek/" + k, v));
+    Object.entries(st.lockedPlanByDate || {}).forEach(([k, v]) => put("lockedPlanByDate/" + k, v));
+    Object.entries(st.daySignals || {}).forEach(([k, v]) => put("daySignals/" + k, v));
+    Object.entries(st.completedByDate || {}).forEach(([d, obj]) => {
+      Object.keys(obj || {}).forEach((id) => put("completedByDate/" + d + "/" + id, !!obj[id]));
+    });
+    Object.entries(st.logsByDate || {}).forEach(([d, obj]) => {
+      Object.keys(obj || {}).forEach((id) => put("logsByDate/" + d + "/" + id, obj[id]));
+    });
+    Object.entries(st.swapsByDate || {}).forEach(([d, obj]) => {
+      Object.keys(obj || {}).forEach((id) => put("swapsByDate/" + d + "/" + id, obj[id]));
+    });
+    Object.entries(st.nutritionByDate || {}).forEach(([d, v]) => put("nutritionByDate/" + d, v));
+    (st.cycleRanges || []).forEach((r) => put("cycleRanges/" + r.id, r));
+    (st.vacations || []).forEach((v) => put("vacations/" + v.id, v));
+    (st.metrics || []).forEach((m) => put("metrics/" + m.date, m));
+    return leaves;
+  }
+
+  function rebuildFromLeaves(leaves) {
+    const st = {
+      version: 2,
+      startDate: DEFAULT_STATE.startDate,
+      scheduleByWeek: {},
+      lockedPlanByDate: {},
+      completedByDate: {},
+      logsByDate: {},
+      swapsByDate: {},
+      daySignals: {},
+      cycleRanges: [],
+      vacations: [],
+      dismissedGapBefore: null,
+      nutritionByDate: {},
+      metrics: [],
+      syncStamps: {},
+      updatedAt: 0
+    };
+    Object.entries(leaves).forEach(([k, v]) => {
+      const parts = k.split("/");
+      const head = parts[0];
+      const a = parts[1];
+      const b = parts[2];
+      if (head === "startDate") st.startDate = v;
+      else if (head === "dismissedGapBefore") st.dismissedGapBefore = v;
+      else if (head === "scheduleByWeek") st.scheduleByWeek[a] = v;
+      else if (head === "lockedPlanByDate") st.lockedPlanByDate[a] = v;
+      else if (head === "daySignals") st.daySignals[a] = v;
+      else if (head === "nutritionByDate") st.nutritionByDate[a] = v;
+      else if (head === "completedByDate") (st.completedByDate[a] = st.completedByDate[a] || {})[b] = v;
+      else if (head === "logsByDate") (st.logsByDate[a] = st.logsByDate[a] || {})[b] = v;
+      else if (head === "swapsByDate") (st.swapsByDate[a] = st.swapsByDate[a] || {})[b] = v;
+      else if (head === "cycleRanges") st.cycleRanges.push(v);
+      else if (head === "vacations") st.vacations.push(v);
+      else if (head === "metrics") st.metrics.push(v);
+    });
+    const byStart = (x, y) => String(x.start || x.date || "").localeCompare(String(y.start || y.date || ""));
+    st.cycleRanges.sort(byStart);
+    st.vacations.sort(byStart);
+    st.metrics.sort(byStart);
+    return st;
+  }
+
+  function refreshSyncStamps(now) {
+    const cur = flattenLeaves(state);
+    const prev = lastLeaves || {};
+    const stamps = state.syncStamps || (state.syncStamps = {});
+    const keys = new Set([...Object.keys(cur), ...Object.keys(prev)]);
+    keys.forEach((k) => {
+      const a = k in cur ? JSON.stringify(cur[k]) : "\u0000";
+      const b = k in prev ? JSON.stringify(prev[k]) : "\u0000";
+      if (a !== b) stamps[k] = now;
+    });
+    lastLeaves = cur;
+  }
+
+  function mergeStates(local, remote) {
+    const la = flattenLeaves(local);
+    const lb = flattenLeaves(remote);
+    const sa = local.syncStamps || {};
+    const sb = remote.syncStamps || {};
+    const fa = Object.keys(sa).length ? 0 : Number(local.updatedAt || 1);
+    const fb = Object.keys(sb).length ? 0 : Number(remote.updatedAt || 1);
+    const keys = new Set([...Object.keys(la), ...Object.keys(lb), ...Object.keys(sa), ...Object.keys(sb)]);
+    const leaves = {};
+    const stamps = {};
+    keys.forEach((k) => {
+      const ta = k in sa ? sa[k] : k in la ? fa : -1;
+      const tb = k in sb ? sb[k] : k in lb ? fb : -1;
+      const takeLocal = ta >= tb;
+      const t = takeLocal ? ta : tb;
+      if (t >= 0) stamps[k] = t;
+      if (takeLocal) {
+        if (k in la) leaves[k] = la[k];
+      } else if (k in lb) {
+        leaves[k] = lb[k];
+      }
+    });
+    const merged = rebuildFromLeaves(leaves);
+    merged.syncStamps = stamps;
+    merged.updatedAt = Math.max(Number(local.updatedAt || 0), Number(remote.updatedAt || 0));
+    return merged;
+  }
+
+  function ghHeaders(cfg) {
+    return {
+      Authorization: "Bearer " + cfg.token,
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28"
+    };
+  }
+
+  function toBase64Utf8(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  function fromBase64Utf8(b64) {
+    const bin = atob(String(b64 || "").replace(/\s+/g, ""));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder("utf-8").decode(bytes);
+  }
+
+  async function ghPull(cfg) {
+    const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${encodeURIComponent(cfg.path)}?ref=${encodeURIComponent(cfg.branch)}`;
+    const res = await fetchWithTimeout(url, { headers: ghHeaders(cfg), cache: "no-store" }, 9000);
+    if (res.status === 404) return { sha: null, state: null };
+    if (res.status === 401) throw new Error("token");
+    if (!res.ok) throw new Error("pull-" + res.status);
+    const json = await res.json();
+    let payload = null;
+    try {
+      payload = JSON.parse(fromBase64Utf8(json.content));
+    } catch {}
+    const st = payload && payload.state ? normalizeState(payload.state) : null;
+    return { sha: json.sha || null, state: st };
+  }
+
+  async function ghPush(cfg, stateToPush, sha) {
+    const body = {
+      message: "sync " + new Date().toISOString(),
+      content: toBase64Utf8(JSON.stringify({ version: 1, updatedAt: Date.now(), state: stateToPush })),
+      branch: cfg.branch
+    };
+    if (sha) body.sha = sha;
+    const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${encodeURIComponent(cfg.path)}`;
+    const res = await fetchWithTimeout(
+      url,
+      {
+        method: "PUT",
+        headers: { ...ghHeaders(cfg), "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      },
+      12000
+    );
+    if (!res.ok) throw new Error("push-" + res.status);
+  }
+
+  function scheduleGithubSync() {
+    if (!hasGithubSync()) return;
+    clearTimeout(ghTimer);
+    setSyncUI("busy", "同步中");
+    ghTimer = setTimeout(() => {
+      githubSync(false);
+    }, 2500);
+  }
+
+  async function githubSync(showToastOnError) {
+    const cfg = ghCfg();
+    if (!cfg) return false;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      setSyncUI("idle", "离线已存本机");
+      updateGithubSyncUI("offline");
+      return false;
+    }
+    if (ghSyncing) return false;
+    ghSyncing = true;
+    clearTimeout(ghTimer);
+    setSyncUI("busy", "同步中");
+    try {
+      const remote = await ghPull(cfg);
+      const merged = remote.state
+        ? mergeStates(state, remote.state)
+        : { ...state, syncStamps: { ...(state.syncStamps || {}) } };
+      const localLeaves = JSON.stringify(flattenLeaves(state));
+      const mergedLeaves = JSON.stringify(flattenLeaves(merged));
+      const remoteLeaves = remote.state ? JSON.stringify(flattenLeaves(remote.state)) : null;
+      const changedLocal = mergedLeaves !== localLeaves;
+      state = merged;
+      lastLeaves = flattenLeaves(state);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {}
+      if (changedLocal) renderAll();
+      if (mergedLeaves !== remoteLeaves) {
+        await ghPush(cfg, state, remote.sha);
+      }
+      const at = Date.now();
+      try {
+        localStorage.setItem(GH_LAST_KEY, String(at));
+      } catch {}
+      setSyncUI("ok", `已同步 ${timeLabel(at)}`);
+      updateGithubSyncUI("ok");
+      return true;
+    } catch (err) {
+      const msg = String((err && err.message) || err);
+      if (msg === "token") {
+        setSyncUI("idle", "令牌失效");
+        updateGithubSyncUI("token");
+      } else {
+        setSyncUI("idle", "离线已存本机");
+        updateGithubSyncUI("offline");
+      }
+      if (showToastOnError) showToast("同步没成功，数据还安全存在这台设备上");
+      return false;
+    } finally {
+      ghSyncing = false;
+    }
+  }
+
+  function updateGithubSyncUI(status) {
+    const pill = document.getElementById("gh-sync-pill");
+    const desc = document.getElementById("gh-sync-desc");
+    const form = document.getElementById("gh-sync-form");
+    const disc = document.getElementById("btn-gh-sync-disconnect");
+    if (!pill) return;
+    const cfg = ghCfg();
+    if (!cfg) {
+      pill.textContent = "未连接";
+      pill.className = "sync-pill";
+      if (desc) desc.textContent = "现在手机和电脑各存各的。连上同一个私有仓库后，两边自动合并，不会互相覆盖。";
+      if (form) form.style.display = "flex";
+      if (disc) disc.style.display = "none";
+      return;
+    }
+    pill.textContent = status === "token" ? "令牌失效" : status === "offline" ? "离线" : "已连接";
+    pill.className = "sync-pill" + (status === "token" || status === "offline" ? "" : " on");
+    if (form) form.style.display = "none";
+    if (disc) disc.style.display = "inline-block";
+    let last = 0;
+    try {
+      last = Number(localStorage.getItem(GH_LAST_KEY) || 0);
+    } catch {}
+    if (desc) {
+      desc.textContent =
+        status === "token"
+          ? "仓库连不上：令牌可能过期或被删了，粘一串新的进去。"
+          : last
+            ? `${cfg.owner}/${cfg.repo} · 上次同步 ${timeLabel(last)}`
+            : `${cfg.owner}/${cfg.repo} · 正在同步…`;
+    }
   }
 
   function scheduleCloudSave() {
@@ -178,8 +472,13 @@
       setSyncUI("idle", "本地文件");
       return false;
     }
+    if (hasGithubSync()) {
+      const ok = await githubSync(false);
+      return ok;
+    }
     if (isStaticHost()) {
-      setSyncUI("ok", "本机自动保存");
+      setSyncUI("ok", "已存本机");
+      updateGithubSyncUI();
       return true;
     }
     if (!silent) setSyncUI("busy", "同步中");
@@ -231,8 +530,8 @@
   function updatePwaStatusUI() {
     const desc = document.getElementById("pwa-status-text");
     const syncBtn = document.getElementById("btn-sync-now");
-    if (syncBtn && isStaticHost()) {
-      syncBtn.style.display = "none";
+    if (syncBtn) {
+      syncBtn.style.display = isStaticHost() && !hasGithubSync() ? "none" : "inline-block";
     }
     if (!desc) return;
     const standalone = isStandaloneMode();
@@ -1492,6 +1791,7 @@
     document.getElementById("btn-tools-open").addEventListener("click", () => {
       document.getElementById("setting-start-date").value = state.startDate || "2026-12-14";
       updatePwaStatusUI();
+      updateGithubSyncUI();
       openModal("modal-tools");
     });
     const dismissPwaBtn = document.getElementById("btn-dismiss-pwa");
@@ -1507,8 +1807,41 @@
     const syncNowBtn = document.getElementById("btn-sync-now");
     if (syncNowBtn) {
       syncNowBtn.addEventListener("click", async () => {
+        if (hasGithubSync()) {
+          const ok = await githubSync(true);
+          showToast(ok ? "已和另一台设备对齐" : "同步没成功，数据先存在这台设备");
+          return;
+        }
         const ok = await initCloudSync(false);
         showToast(ok ? "已与电脑端同步最新记录" : "当前未连上家里电脑，数据已安全存在手机本地");
+      });
+    }
+    const ghSaveBtn = document.getElementById("btn-gh-sync-save");
+    if (ghSaveBtn) {
+      ghSaveBtn.addEventListener("click", async () => {
+        const input = document.getElementById("gh-sync-token");
+        const token = ((input && input.value) || "").trim();
+        if (!token) {
+          showToast("先把令牌粘进来");
+          return;
+        }
+        try {
+          localStorage.setItem(GH_CFG_KEY, JSON.stringify({ ...GH_DEFAULTS, token }));
+        } catch {}
+        if (input) input.value = "";
+        updateGithubSyncUI();
+        const ok = await githubSync(true);
+        showToast(ok ? "连上了，两台设备开始同步" : "令牌可能不对，检查一下再试");
+      });
+    }
+    const ghDiscBtn = document.getElementById("btn-gh-sync-disconnect");
+    if (ghDiscBtn) {
+      ghDiscBtn.addEventListener("click", () => {
+        try {
+          localStorage.removeItem(GH_CFG_KEY);
+        } catch {}
+        updateGithubSyncUI();
+        showToast("已断开，数据仍存在本机");
       });
     }
     document.getElementById("btn-save-start-date").addEventListener("click", () => {
@@ -1573,4 +1906,13 @@
   renderAll();
   initPwaSupport();
   initCloudSync(false);
+  window.addEventListener("online", () => {
+    if (hasGithubSync()) githubSync(false);
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && hasGithubSync()) githubSync(false);
+  });
+
+  // 调试入口（不影响正常使用）
+  window.FitnessSync = { flattenLeaves, mergeStates, githubSync, ghCfg, hasGithubSync };
 })();
