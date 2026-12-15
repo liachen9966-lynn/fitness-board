@@ -1,7 +1,7 @@
 // 肌力与塑形看板 · 离线优先 Service Worker
 // 策略：静态资源 Cache-First + 后台静默更新（3.5s 超时），确保健身房弱网/断网/未开 VPN 也能 0 秒秒开。
 
-const CACHE_NAME = "stacy-sims-fitness-v2-3";
+const CACHE_NAME = "stacy-sims-fitness-v2-4";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
